@@ -1,0 +1,11 @@
+node_modules
+dist
+.DS_Store
+*.local
+.env*
+
+# secrets kept only on this Mac
+app-token.txt
+
+# local preview settings
+.claude/
