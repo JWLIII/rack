@@ -95,6 +95,38 @@ describe('planning', () => {
     s.copyLastWeek(s.week());
     expect(s.lines('day', D())).toHaveLength(11);
   });
+  it('saves a week by name and reuses it any time, as separate copies', () => {
+    s.useSaved('sw-push-1', D()); s.useSaved('sw-pull-1', D(3)); s.setCount('day', s.lines('day', D())[0], 5);
+    s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1); s.finish();
+    s.saveWeek(s.week(), 'Week A');
+    const id = s.savedWeeks[0].id, later = s.week(5), day = (w: string, n: number) => s.weekDays(w)[n - 1].id;
+    expect([s.savedWeeks.length, s.saved.length]).toEqual([1, 2]);
+    s.useWeek(id, later);
+    expect(s.weekDays(later).map((d) => [d.name, s.lines('day', d.id).length])).toEqual([['Push 1', 12], ['', 0], ['Pull 1', 11], ['', 0], ['', 0], ['', 0], ['', 0]]);
+    expect(s.lines('day', day(later, 1))[0].sets).toBe(5);
+    expect(s.finishedFor(day(later, 1))).toBeNull();
+    // changing either planned week leaves the saved one alone
+    s.removeLine('day', s.lines('day', day(later, 1))[0]); s.removeLine('day', s.lines('day', D())[1]);
+    expect(s.lines('day', day(id, 1))).toHaveLength(12);
+    s.useWeek(id, later); // not empty: nothing is added twice
+    expect(s.lines('day', day(later, 1))).toHaveLength(11);
+    const files = Object.fromEntries(exportFiles(s.tables, 'monday').map((f) => [f.name, f.text]));
+    expect(files['rack-saved-weeks.csv'].trim().split('\r\n')).toHaveLength(24);
+    expect(files['rack-plans.csv']).not.toContain('week-');
+    expect(files['rack-plans.csv']).not.toContain('NaN');
+  });
+  it('saving under the same name replaces the week, and Undo restores it', () => {
+    s.useSaved('sw-push-1', D()); s.useSaved('sw-pull-1', D(3)); s.saveWeek(s.week(), 'Week A');
+    const id = s.savedWeeks[0].id, sizes = () => s.weekDays(id).map((d) => s.lines('day', d.id).length).join();
+    const next = s.week(1); s.useSaved('sw-pull-1', s.weekDays(next)[1].id);
+    s.saveWeek(next, ' week a');
+    expect([s.savedWeeks.length, sizes()]).toEqual([1, '0,11,0,0,0,0,0']);
+    s.toast!.action!.run();
+    expect([s.savedWeeks[0].name, sizes()]).toEqual(['Week A', '12,0,11,0,0,0,0']);
+    s.renameSaved(id, 'Base'); expect(s.savedWeeks[0].name).toBe('Base');
+    s.deleteSaved(id); expect(s.savedWeeks).toHaveLength(0);
+    s.toast!.action!.run(); expect(sizes()).toBe('12,0,11,0,0,0,0');
+  });
   it('switching the week start keeps the plan', () => {
     s.today = '2026-12-30';
     s.useSaved('sw-pull-1', D(2));
@@ -232,6 +264,15 @@ describe('sync', () => {
     expect(s.active).toMatchObject({ id: before.active!.id, start: before.active!.start, pauses: before.active!.pauses });
     expect(s.lines('day', d).map((l) => [l.id, l.sets])).toEqual(before.lines('day', d).map((l) => [l.id, l.sets]));
     expect(s.exercises.length).toBe(before.exercises.length);
+  });
+  it('saved weeks sync with the existing Google script and come back on a new phone', async () => {
+    s.useSaved('sw-push-1', D(2)); s.saveWeek(s.week(), 'Week A');
+    await settle(); await s.runSync();
+    await closeDb(); globalThis.indexedDB = new IDBFactory();
+    s = await reopen(); await s.connect();
+    expect(s.savedWeeks.map((w) => w.name)).toEqual(['Week A']);
+    s.useWeek(s.savedWeeks[0].id, s.week(2));
+    expect(s.lines('day', s.weekDays(s.week(2))[1].id)).toHaveLength(12);
   });
   it('undoing a set after it synced removes it from totals everywhere', async () => {
     s.useSaved('sw-push-1', D()); s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1);

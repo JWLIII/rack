@@ -3,6 +3,11 @@ import { change, type Change, type PlanDayRow, type PlanItemRow, type SavedItemR
 
 export const uid = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 export const dayId = (week: string, day: number) => `day-${week}-${day}`;
+/**
+ * A saved week is a row in `saved` whose id starts with "week-". Its days are ordinary plan_days and
+ * plan_items filed under that id instead of a Monday, so it needs no extra tab in the Sheet.
+ */
+export const isWeekId = (id: string) => id.startsWith('week-');
 export const DEFAULT_SETS = 2;
 export const MAX_SETS = 20;
 

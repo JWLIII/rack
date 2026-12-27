@@ -34,7 +34,7 @@
       <button class="row" onclick={() => store.push('Connection')}><span class="main">Connection</span><span class="value">{store.connected ? 'Google Sheet' : 'Not set up'}</span><span class="chev">›</span></button>
       <button class="row action left" onclick={exportData}>Export my data</button>
     </div>
-    <div class="section-footer">Exports your history, plans, saved workouts and exercises as CSV files.</div>
+    <div class="section-footer">Exports your history, plans, saved workouts, saved weeks and exercises as CSV files.</div>
   </div>
 </div>
 <style>.segmented button { min-height: 44px; font-size: 16px; }</style>

@@ -3,6 +3,7 @@
   import { addDays, shortDay, weekFromKey, weekLabel } from '../lib/dates';
   import Icon from '../components/Icon.svelte';
   import SyncDot from '../components/SyncDot.svelte';
+  import DayRow from '../components/DayRow.svelte';
   import { planView } from '../lib/view.svelte';
 
   let week = $derived(store.week(planView.offset));
@@ -10,7 +11,7 @@
   let isEmpty = $derived(store.weekEmpty(week));
   let lastEmpty = $derived(store.weekEmpty(addDays(week, -7)));
   let name = $derived(planView.offset === 0 ? 'This week' : planView.offset === 1 ? 'Next week' : planView.offset === -1 ? 'Last week' : 'Week');
-  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  let noWeeks = $derived(!store.savedWeeks.length);
 </script>
 
 <div class="page">
@@ -28,6 +29,8 @@
       <div class="group">
         <button class="row" disabled={lastEmpty} class:off={lastEmpty} onclick={() => store.copyLastWeek(week)}>
           <span class="main">Copy last week{#if lastEmpty}<span class="sub">The week before is empty</span>{/if}</span><span class="chev">›</span></button>
+        <button class="row" disabled={noWeeks} class:off={noWeeks} onclick={() => store.openSheet('PickWeek', { week })}>
+          <span class="main">Use a saved week{#if noWeeks}<span class="sub">You haven’t saved a week yet</span>{/if}</span><span class="chev">›</span></button>
         <button class="row" onclick={() => store.openSheet('FillWeek', { week })}><span class="main">Use saved workouts</span><span class="chev">›</span></button>
         <button class="row" onclick={() => (planView.blank = week)}><span class="main">Start blank</span><span class="chev">›</span></button>
       </div>
@@ -37,17 +40,14 @@
   <div class="section">
     <div class="group">
       {#each days as d (d.id)}
-        {@const lines = store.lines('day', d.id)}
         {@const w = store.finishedFor(d.id)}
         <button class="row day" onclick={() => store.push('DayEdit', { id: d.id })}>
-          <div class="main">
-            <div class="name">Day {d.day}{d.name ? ` · ${d.name}` : ''}</div>
-            <div class="sub">{lines.length ? `${plural(lines.length, 'exercise')} · ${plural(lines.reduce((a, l) => a + l.sets, 0), 'set')}` : 'Rest'}</div>
-          </div>
+          <DayRow id={d.id} />
           {#if w}<span class="small muted">{shortDay(w.date)}</span><span class="tick" aria-label="Done"><Icon name="check" size={20} stroke={3} /></span>{/if}
           <span class="chev">›</span>
         </button>
       {/each}
+      {#if !isEmpty}<button class="row action" onclick={() => store.openSheet('SaveWeek', { week })}>Save this week</button>{/if}
     </div>
   </div>
 
@@ -55,6 +55,7 @@
     <div class="section-header">Library</div>
     <div class="group">
       <button class="row" onclick={() => store.push('SavedList')}><span class="main">Saved workouts</span><span class="value">{store.saved.length}</span><span class="chev">›</span></button>
+      <button class="row" onclick={() => store.push('SavedWeeks')}><span class="main">Saved weeks</span><span class="value">{store.savedWeeks.length}</span><span class="chev">›</span></button>
       <button class="row" onclick={() => store.push('Exercises')}><span class="main">Exercises</span><span class="value">{store.exercises.length}</span><span class="chev">›</span></button>
     </div>
   </div>

@@ -26,7 +26,8 @@ A personal workout planner and tracker: an iPhone web app (PWA) installed from S
 Tabs: `Settings`, `Exercises`, `Saved_Workouts`, `Saved_Workout_Items`, `Plan_Days`, `Plan_Items`, `Workouts`, `Set_Log`. They are created on first sync. Every row has `id`, `updated_at`, `synced_at` and `deleted`; deleted rows stay in the Sheet marked `TRUE`. Treat it as a backup to read, not a place to edit: hand edits don't reach the phone. Times are in UTC; `date` is the local date.
 
 - Rows are matched by `id`, so a retry never adds a duplicate. The newest edit of a row wins.
-- `Plan_Days.week` is the Monday that identifies the week, whichever day your weeks start on.
+- A saved week is a `Saved_Workouts` row whose id starts with `week-`; its days are in `Plan_Days` and `Plan_Items` under that id.
+- For planned weeks, `Plan_Days.week` is the Monday that identifies the week, whichever day your weeks start on.
 - `Set_Log` stores the exercise name and category at the time, so later renames don't change history.
 
 ## Development

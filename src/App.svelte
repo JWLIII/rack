@@ -10,6 +10,8 @@
   import DayEdit from './screens/DayEdit.svelte';
   import SavedList from './screens/SavedList.svelte';
   import SavedEdit from './screens/SavedEdit.svelte';
+  import SavedWeeks from './screens/SavedWeeks.svelte';
+  import SavedWeek from './screens/SavedWeek.svelte';
   import Exercises from './screens/Exercises.svelte';
   import Connection from './screens/Connection.svelte';
   import PickExercises from './sheets/PickExercises.svelte';
@@ -17,11 +19,13 @@
   import FillWeek from './sheets/FillWeek.svelte';
   import PickSaved from './sheets/PickSaved.svelte';
   import NameSaved from './sheets/NameSaved.svelte';
+  import SaveWeek from './sheets/SaveWeek.svelte';
+  import PickWeek from './sheets/PickWeek.svelte';
   import LineMenu from './sheets/LineMenu.svelte';
 
   const roots = { today: Today, plan: PlanTab, summary: SummaryTab, settings: SettingsTab } as const;
-  const pages: Record<string, any> = { DayEdit, SavedList, SavedEdit, Exercises, Connection };
-  const sheets: Record<string, any> = { PickExercises, ExerciseForm, FillWeek, PickSaved, NameSaved, LineMenu };
+  const pages: Record<string, any> = { DayEdit, SavedList, SavedEdit, SavedWeeks, SavedWeek, Exercises, Connection };
+  const sheets: Record<string, any> = { PickExercises, ExerciseForm, FillWeek, PickSaved, NameSaved, SaveWeek, PickWeek, LineMenu };
   const short = new Set(['LineMenu']);
 
   let top = $derived(store.stacks[store.tab].at(-1));

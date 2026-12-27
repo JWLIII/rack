@@ -3,7 +3,7 @@ import { call, getConnection, type ApiError } from './api';
 import { clearSent, getMeta, loadAll, outbox, queueAll, save, setMeta } from './db';
 import * as clock from './clock';
 import { addDays, isoDate, startOfWeek, weekKey, type WeekStart } from './dates';
-import { copyWeek, dayId, DEFAULT_SETS, liveItems, MAX_SETS, normalName, reorder, savedToDay, uid } from './plan';
+import { copyWeek, dayId, DEFAULT_SETS, isWeekId, liveItems, MAX_SETS, normalName, reorder, savedToDay, uid } from './plan';
 import { seedRows } from './seed';
 import {
   change, TABLES, type Change, type Effort, type ExerciseRow, type PlanDayRow, type PlanItemRow, type SavedItemRow,
@@ -242,8 +242,10 @@ export class Store {
   }
 
   // ---------------------------------------------------------------- saved workouts
-  saved = $derived(this.tables.saved.filter((s) => !s.deleted).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })));
-  savedById(id: string) { return this.saved.find((s) => s.id === id); }
+  private allSaved = $derived(this.tables.saved.filter((s) => !s.deleted).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })));
+  saved = $derived(this.allSaved.filter((s) => !isWeekId(s.id)));
+  savedWeeks = $derived(this.allSaved.filter((s) => isWeekId(s.id)));
+  savedById(id: string) { return this.allSaved.find((s) => s.id === id); }
   /** Adds a copy of a saved workout. A day that was empty takes its name and remembers where it came from. */
   useSaved(savedId: string, day: string) {
     const d = this.day(day), n = this.rows('day', day), s = this.savedById(savedId);
@@ -273,6 +275,27 @@ export class Store {
     const out = this.del('saved', [s]);
     this.write(out);
     this.showToast(`Deleted “${s.name}”`, { label: 'Undo', run: () => this.restore(out) });
+  }
+
+  // ---------------------------------------------------------------- saved weeks
+  /** Saves a copy of a planned week. A saved week with the same name is replaced. */
+  saveWeek(week: string, name: string) {
+    const { plan_days, plan_items, saved } = this.tables;
+    const same = this.savedWeeks.find((w) => normalName(w.name) === normalName(name));
+    const id = same?.id ?? `week-${uid()}`;
+    const oldDays = plan_days.filter((d) => !d.deleted && d.week === id);
+    const old = same ? [...this.del('plan_items', oldDays.flatMap((d) => this.rows('day', d.id))), ...this.del('plan_days', oldDays)] : [];
+    const row = change('saved', { ...saved.find((s) => s.id === id), id, name: name.trim() });
+    const fresh = copyWeek(plan_days, plan_items, week, id);
+    this.write([row, ...old, ...fresh]);
+    this.showToast(same ? `Replaced “${name.trim()}”` : `Saved “${name.trim()}”`, { label: 'Undo', run: () => this.write([
+      ...fresh.map((c) => ({ ...c, row: { ...c.row, deleted: true } }) as Change),
+      ...old.map((c) => ({ ...c, row: { ...c.row, deleted: false } }) as Change),
+      { ...row, row: { ...row.row, name: same?.name ?? name.trim(), deleted: !same } } as Change
+    ]) });
+  }
+  useWeek(savedId: string, week: string) {
+    if (this.weekEmpty(week)) this.write(copyWeek(this.tables.plan_days, this.tables.plan_items, savedId, week));
   }
 
   // ---------------------------------------------------------------- workouts
