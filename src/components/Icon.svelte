@@ -16,6 +16,7 @@
     dumbbell: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12',
     chart: 'M5 20V11M12 20V4M19 20v-6',
     grip: 'M5 8h14M5 12h14M5 16h14',
+    up: 'M6 15l6-6 6 6',
     down: 'M6 9l6 6 6-6'
   };
 </script>

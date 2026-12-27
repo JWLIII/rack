@@ -181,3 +181,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .row .sub.wrap { white-space: normal; }
 .row input.grow { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; min-height: 28px; }
 .tick { color: var(--accent); display: inline-flex; }
+
+/* lists that can be reordered by dragging (lib/drag.svelte.ts) */
+.item { position: relative; background: var(--card); }
+.item:not(:last-child)::after { content: ''; position: absolute; left: 16px; right: 0; bottom: 0; height: .5px; background: var(--sep); }
+.dragging .item { transition: transform .18s ease; }
+.dragging .item.lift { transition: none; z-index: 2; box-shadow: 0 6px 20px rgba(0, 0, 0, .22); }
+.group.dragging { overflow: visible; }
+.handle { width: 44px; height: 48px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.group > .item > .row::after { display: none; }

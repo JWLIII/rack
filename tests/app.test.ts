@@ -95,6 +95,36 @@ describe('planning', () => {
     s.copyLastWeek(s.week());
     expect(s.lines('day', D())).toHaveLength(11);
   });
+  it('clears a whole day with Undo, keeping history and the saved workout', () => {
+    s.useSaved('sw-push-1', D()); s.useSaved('sw-pull-1', D(2)); s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1);
+    s.clearDay(D()); // not while its workout is running
+    expect(s.lines('day', D())).toHaveLength(12);
+    s.finish(); s.clearDay(D());
+    expect([s.lines('day', D()).length, s.day(D()).name, s.lines('day', D(2)).length, s.lines('saved', 'sw-push-1').length]).toEqual([0, '', 11, 12]);
+    expect(totals(s.tables.sets, s.tables.workouts, s.today, s.today).total).toBe(1);
+    s.toast!.action!.run();
+    expect([s.lines('day', D()).length, s.day(D()).name, s.savedById(s.day(D()).saved_id)?.name]).toEqual([12, 'Push 1', 'Push 1']);
+  });
+  it('reorders days; exercises, names and finished workouts move together', () => {
+    s.useSaved('sw-push-1', D(1)); s.useSaved('sw-pull-1', D(3)); s.nameDay(D(4), 'Easy');
+    s.start(D(1)); s.completeSet(D(1), s.lines('day', D(1))[0], 1); s.finish();
+    const look = () => [1, 2, 3, 4, 5, 6, 7].map((n) => `${s.day(D(n)).name || '-'}${s.lines('day', D(n)).length}${s.finishedFor(D(n)) ? '*' : ''}`).join(' ');
+    const before = look(), order = s.lines('day', D(1)).map((l) => l.id), date = s.workouts[0].date;
+    expect(before).toBe('Push 112* -0 Pull 111 Easy0 -0 -0 -0');
+    s.moveDay(s.week(), 0, 3);
+    expect(look()).toBe('-0 Pull 111 Easy0 Push 112* -0 -0 -0');
+    expect(s.lines('day', D(4)).map((l) => l.id)).toEqual(order);
+    expect([s.workouts[0].date, s.setsFor(s.workouts[0].id).length, s.nextDay()]).toEqual([date, 1, D(2)]);
+    s.moveDay(s.week(), 3, 0);
+    expect(look()).toBe(before);
+  });
+  it('a workout in progress carries on when its day moves', () => {
+    s.useSaved('sw-push-1', D(1)); s.start(D(1)); s.completeSet(D(1), s.lines('day', D(1))[0], 1);
+    s.moveDay(s.week(), 0, 6);
+    expect(s.active!.day_id).toBe(D(7));
+    expect(s.completeSet(D(7), s.lines('day', D(7))[0], 2)).toBe(true);
+    expect(s.setsFor(s.active!.id)).toHaveLength(2);
+  });
   it('saves a week by name and reuses it any time, as separate copies', () => {
     s.useSaved('sw-push-1', D()); s.useSaved('sw-pull-1', D(3)); s.setCount('day', s.lines('day', D())[0], 5);
     s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1); s.finish();

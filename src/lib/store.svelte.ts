@@ -237,6 +237,27 @@ export class Store {
   weekDays(week: string) { return [1, 2, 3, 4, 5, 6, 7].map((n) => this.day(dayId(week, n))); }
   weekEmpty(week: string) { return this.weekDays(week).every((d) => !this.rows('day', d.id).length); }
   nameDay(id: string, name: string) { const d = this.day(id); if (d.name !== name.trim()) this.write([change('plan_days', { ...d, name: name.trim() })]); }
+  /** Empties a day, name included. Workouts already done stay in the history. */
+  clearDay(id: string) {
+    if (this.active?.day_id === id) return this.showToast('Finish this day’s workout first.');
+    const d = this.day(id), items = this.del('plan_items', this.rows('day', id));
+    this.write([...items, change('plan_days', { ...d, name: '', saved_id: '' })]);
+    this.showToast(`Day ${d.day} cleared`, { label: 'Undo', run: () => this.write([...items.map((c) => ({ ...c, row: { ...c.row, deleted: false } }) as Change), change('plan_days', d)]) });
+  }
+  /** Move a whole day (positions 0 to 6) and renumber the rest. Its workouts move with it, dates unchanged. */
+  moveDay(week: string, from: number, to: number) {
+    const days = this.weekDays(week), order = days.slice();
+    order.splice(to, 0, ...order.splice(from, 1));
+    this.write(order.flatMap((old, i) => {
+      const at = days[i];
+      if (old.id === at.id) return [];
+      return [
+        change('plan_days', { ...at, name: old.name, saved_id: old.saved_id }),
+        ...this.rows('day', old.id).map((r) => change('plan_items', { ...(r as PlanItemRow), day_id: at.id })),
+        ...this.workouts.filter((w) => w.day_id === old.id).map((w) => change('workouts', { ...w, day_id: at.id }))
+      ];
+    }));
+  }
   copyLastWeek(week: string) {
     if (this.weekEmpty(week)) this.write(copyWeek(this.tables.plan_days, this.tables.plan_items, addDays(week, -7), week));
   }

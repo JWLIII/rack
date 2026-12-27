@@ -47,7 +47,8 @@
           <span class="chev">›</span>
         </button>
       {/each}
-      {#if !isEmpty}<button class="row action" onclick={() => store.openSheet('SaveWeek', { week })}>Save this week</button>{/if}
+      {#if !isEmpty}<button class="row action" onclick={() => store.openSheet('ReorderDays', { week })}>Reorder days</button>
+        <button class="row action" onclick={() => store.openSheet('SaveWeek', { week })}>Save this week</button>{/if}
     </div>
   </div>
 

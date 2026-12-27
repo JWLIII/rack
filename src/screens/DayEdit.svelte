@@ -8,6 +8,9 @@
   let lines = $derived(store.lines('day', id));
   let from = $derived(store.savedById(day.saved_id));
   let done = $derived(store.finishedFor(id));
+  function clear() {
+    if (confirm(`Remove all ${lines.length} exercise${lines.length === 1 ? '' : 's'} from Day ${day.day}? It becomes a rest day.`)) store.clearDay(id);
+  }
   const add = () => store.openSheet('PickExercises', { onadd: (ids: string[]) => store.addToList('day', id, ids) });
 </script>
 
@@ -38,6 +41,7 @@
     {#if lines.length}
       {#if from}<button class="row action" onclick={() => store.updateSavedFrom(id)}>Update saved workout “{from.name}”</button>{/if}
       <button class="row action" onclick={() => store.openSheet('NameSaved', { day: id })}>Save as a new workout</button>
+      <button class="row destructive" onclick={clear}>Remove all exercises</button>
     {/if}
   </div></div>
 </div>
