@@ -310,6 +310,25 @@ export class Store {
       this.write([change('workouts', w)]); this.tab = 'today'; this.stacks.today = [];
     } });
   }
+  /** Carry on with a finished workout. The time since Finish counts as a pause, so the clock stays right. */
+  reopen(w: WorkoutRow) {
+    if (this.active) return this.showToast('Finish your current workout first.');
+    if (!w.finish) return;
+    const now = new Date().toISOString();
+    const pauses = w.start ? [...w.pauses, { from: w.finish, to: now }] : w.pauses;
+    this.keepGoing(w.id); // it may have begun days ago, so don't ask about a forgotten Finish right away
+    this.write([change('workouts', { ...w, finish: null, duration: null, pauses })]);
+    this.toast = null; this.stacks.today = []; this.tab = 'today';
+  }
+  /** Removes a workout and its sets from history. The plan for that day stays. */
+  deleteWorkout(w: WorkoutRow) {
+    const out = [...this.del('workouts', [w]), ...this.del('sets', this.setsFor(w.id))];
+    this.write(out);
+    this.showToast('Workout deleted', { label: 'Undo', run: () => this.restore(out) });
+  }
+  /** "workoutId|time" of the last "Still going" answer. */
+  stillGoing = $state(localStorage.getItem('rack.stillGoing') ?? '');
+  keepGoing(id: string) { this.stillGoing = `${id}|${Date.now()}`; localStorage.setItem('rack.stillGoing', this.stillGoing); }
   discard() { if (this.active && !this.setsFor(this.active.id).length) this.write(this.del('workouts', [this.active])); }
 
   completeSet(day: string, line: Line, setNo: number): boolean {

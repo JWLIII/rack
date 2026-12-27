@@ -125,6 +125,35 @@ describe('workouts', () => {
     expect(totals(s.tables.sets, s.tables.workouts, s.today, s.today).total).toBe(2);
     expect(s.nextDay()).toBeNull();
   });
+  it('reopening a finished workout brings its sets back, and the time away does not count', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 5, 10, 9)); s.today = '2026-06-10';
+    s.useSaved('sw-push-1', D()); const d = D(); s.start(d);
+    vi.setSystemTime(new Date(2026, 5, 10, 9, 30)); s.completeSet(d, s.lines('day', d)[0], 1); s.finish();
+    vi.setSystemTime(new Date(2026, 5, 12, 18)); s.reopen(s.workouts[0]);
+    expect(s.active).toMatchObject({ finish: null, duration: null, date: '2026-06-10' });
+    expect(s.stillGoing.startsWith(s.active!.id)).toBe(true);
+    s.completeSet(d, s.lines('day', d)[0], 2);
+    vi.setSystemTime(new Date(2026, 5, 12, 18, 10)); s.finish();
+    expect(s.workouts).toHaveLength(1);
+    expect(s.workouts[0].duration).toBe(40 * 60);
+    expect(totals(s.tables.sets, s.tables.workouts, '2026-06-10', '2026-06-10').total).toBe(2);
+  });
+  it('will not reopen while another workout is active', () => {
+    s.useSaved('sw-push-1', D()); s.useSaved('sw-pull-1', D(2));
+    s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1); s.finish();
+    s.start(D(2)); s.reopen(s.finishedFor(D())!);
+    expect(s.active!.day_id).toBe(D(2));
+    expect(s.finishedFor(D())).toBeTruthy();
+  });
+  it('deleting a workout clears its totals and frees the day; Undo brings it back', () => {
+    s.useSaved('sw-push-1', D()); s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1); s.finish();
+    const total = () => totals(s.tables.sets, s.tables.workouts, s.today, s.today).total;
+    s.deleteWorkout(s.workouts[0]);
+    expect([total(), s.finishedFor(D()), s.nextDay(), s.lines('day', D()).length]).toEqual([0, null, D(), 12]);
+    s.toast!.action!.run();
+    expect([total(), !!s.finishedFor(D())]).toEqual([1, true]);
+  });
   it('allows only one active workout', () => {
     s.useSaved('sw-push-1', D()); s.useSaved('sw-pull-1', D(2));
     s.start(D()); s.start(D(2));

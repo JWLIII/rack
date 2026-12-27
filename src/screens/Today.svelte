@@ -63,18 +63,15 @@
   }
 
   // ----- forgot to tap Finish?
-  const KEY = 'rack.stillGoing';
-  let dismissed = $state(localStorage.getItem(KEY) ?? '');
   let firstSet = $derived(active ? store.setsFor(active.id)[0]?.completed_at ?? null : null);
   let lastSet = $derived(active ? store.setsFor(active.id).at(-1)?.completed_at ?? null : null);
-  let forgot = $derived(!!active && maybeForgotten(active, firstSet, now, dismissed.startsWith(active.id) ? Number(dismissed.split('|')[1]) : 0));
+  let forgot = $derived(!!active && maybeForgotten(active, firstSet, now, store.stillGoing.startsWith(active.id) ? Number(store.stillGoing.split('|')[1]) : 0));
   let end = $state<string | null>(null);
   const local = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
   let began = $derived(active?.start ?? firstSet);
   let endMs = $derived(end ? new Date(end).getTime() : NaN);
   // The picker works in whole minutes, so compare with the start of the first minute.
   let endOk = $derived(!!began && endMs >= Math.floor(Date.parse(began) / 60000) * 60000 && endMs <= now);
-  function still() { dismissed = `${active!.id}|${Date.now()}`; localStorage.setItem(KEY, dismissed); }
   function saveEnd() { store.finish(new Date(Math.max(endMs, Date.parse(began!))).toISOString()); end = null; }
 </script>
 
@@ -103,7 +100,7 @@
       <strong>Did you forget to tap Finish?</strong>
       <p class="muted">This workout began {shortDay(active.date)} at {new Date(began!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</p>
       {#if end === null}
-        <div class="two"><button class="btn gray" onclick={still}>Still going</button>{#if done.size}<button class="btn primary" onclick={() => (end = local(lastSet ?? began!))}>Set end time</button>{:else}<button class="btn primary" onclick={() => store.discard()}>Discard</button>{/if}</div>
+        <div class="two"><button class="btn gray" onclick={() => store.keepGoing(active!.id)}>Still going</button>{#if done.size}<button class="btn primary" onclick={() => (end = local(lastSet ?? began!))}>Set end time</button>{:else}<button class="btn primary" onclick={() => store.discard()}>Discard</button>{/if}</div>
       {:else}
         <label class="small muted" for="end">When did you finish?</label>
         <input id="end" class="field" type="datetime-local" bind:value={end} />
@@ -136,7 +133,8 @@
     </div>
   {:else if finished}
     <div class="empty"><strong>Done {shortDay(finished.date)}</strong>{store.setsFor(finished.id).length} sets completed.
-      <div class="spacer"></div><button class="btn secondary" onclick={() => store.showDay(finished!.date)}>See summary</button></div>
+      <div class="spacer"></div><button class="btn secondary" onclick={() => store.showDay(finished!.date)}>See summary</button>
+      <button class="btn plain" onclick={() => store.reopen(finished!)}>Reopen workout</button></div>
   {:else if !lines.length}
     <div class="empty"><strong>Rest</strong>Add exercises if you want to train on this day.
       <div class="spacer"></div><button class="btn secondary" onclick={add}>Add exercises</button></div>

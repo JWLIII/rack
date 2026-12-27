@@ -3,7 +3,7 @@
   import { byMonth, totals } from '../lib/summary';
   import { addDays, dayLabel, isoDate, shortDay, startOfWeek, toDate, weekLabel } from '../lib/dates';
   import { durationText } from '../lib/clock';
-  import { effortLabel, type SetRow } from '../lib/types';
+  import { effortLabel, type SetRow, type WorkoutRow } from '../lib/types';
   import Icon from '../components/Icon.svelte';
   import SyncDot from '../components/SyncDot.svelte';
   import CategoryBars from '../components/CategoryBars.svelte';
@@ -37,6 +37,10 @@
     return [...m.entries()].map(([key, sets]) => ({ key, sets: sets.sort((a, b) => a.set_no - b.set_no) }));
   }
   let open = $state<string | null>(null);
+  function remove(w: WorkoutRow) {
+    const n = store.setsFor(w.id).length;
+    if (confirm(`Delete this workout${n ? ` and its ${n} completed set${n === 1 ? '' : 's'}` : ''}? Your plan for the day stays.`)) store.deleteWorkout(w);
+  }
   const dayName = (id: string) => { const d = store.day(id); return `Day ${d.day}${d.name ? ` · ${d.name}` : ''}`; };
 </script>
 
@@ -72,7 +76,7 @@
 
   {#each workouts as w (w.id)}
     {@const gs = groups(w.id)}
-    {#if gs.length}
+    {#if gs.length || w.finish}
       <div class="section">
         <div class="section-header"><span>{dayName(w.day_id)}</span><span class="dur">{w.finish ? durationText(w.duration) : 'In progress'}</span></div>
         <div class="group">
@@ -90,6 +94,10 @@
               {/each}
             </div>
           {/each}
+          {#if w.finish}
+            <button class="row action" onclick={() => store.reopen(w)}>Reopen workout</button>
+            <button class="row destructive" onclick={() => remove(w)}>Delete workout</button>
+          {/if}
         </div>
       </div>
     {/if}
@@ -103,8 +111,9 @@
   .big { font-size: 56px; font-weight: 700; line-height: 1.05; }
   .dur { text-transform: none; }
   .exrow { padding: 12px 16px; position: relative; }
-  .exrow:not(:last-child)::after { content: ''; position: absolute; left: 16px; right: 0; bottom: 0; height: .5px; background: var(--sep); }
+  .exrow::after { content: ''; position: absolute; left: 16px; right: 0; bottom: 0; height: .5px; background: var(--sep); }
   .chipset { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 8px 0 2px; }
+  .row { min-height: 50px; }
   .set { min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--fill); display: inline-flex; align-items: center; gap: 7px; font-size: 15px; }
   .set.sel { box-shadow: 0 0 0 2px var(--accent); }
   .set i { width: 14px; height: 14px; border-radius: 7px; background: var(--e); }
