@@ -125,6 +125,24 @@ describe('planning', () => {
     expect(s.completeSet(D(7), s.lines('day', D(7))[0], 2)).toBe(true);
     expect(s.setsFor(s.active!.id)).toHaveLength(2);
   });
+  it('a saved week can replace a planned one, with Undo, keeping history', () => {
+    const next = s.week(1), nd = (n: number) => s.weekDays(next)[n - 1].id;
+    const look = () => s.weekDays(next).map((d) => `${d.name || '-'}${s.lines('day', d.id).length}`).join(' ');
+    s.useSaved('sw-push-1', D()); s.saveWeek(s.week(), 'Week A');
+    const id = s.savedWeeks[0].id;
+    s.useSaved('sw-pull-1', nd(1)); s.useSaved('sw-pull-1', nd(4)); s.nameDay(nd(4), 'Legs');
+    s.start(nd(4)); s.completeSet(nd(4), s.lines('day', nd(4))[0], 1);
+    const before = look();
+    expect(s.useWeek(id, next, true)).toBe(false); // a workout is running in that week
+    s.finish();
+    expect(s.useWeek(id, next)).toBe(false); // never replaces unless told to
+    expect(look()).toBe(before);
+    expect(s.useWeek(id, next, true)).toBe(true);
+    expect(look()).toBe('Push 112 -0 -0 -0 -0 -0 -0');
+    expect(totals(s.tables.sets, s.tables.workouts, s.today, s.today).total).toBe(1);
+    s.toast!.action!.run();
+    expect(look()).toBe(before);
+  });
   it('saves a week by name and reuses it any time, as separate copies', () => {
     s.useSaved('sw-push-1', D()); s.useSaved('sw-pull-1', D(3)); s.setCount('day', s.lines('day', D())[0], 5);
     s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1); s.finish();

@@ -315,8 +315,22 @@ export class Store {
       { ...row, row: { ...row.row, name: same?.name ?? name.trim(), deleted: !same } } as Change
     ]) });
   }
-  useWeek(savedId: string, week: string) {
-    if (this.weekEmpty(week)) this.write(copyWeek(this.tables.plan_days, this.tables.plan_items, savedId, week));
+  /** Fills a week with a copy of a saved one. A week that already has exercises is only changed when `replace` is set. */
+  useWeek(savedId: string, week: string, replace = false): boolean {
+    if (!replace && !this.weekEmpty(week)) return false;
+    const before = this.weekDays(week);
+    if (before.some((d) => d.id === this.active?.day_id)) { this.showToast('Finish your current workout first.'); return false; }
+    const old = this.del('plan_items', before.flatMap((d) => this.rows('day', d.id)));
+    const fresh = copyWeek(this.tables.plan_days, this.tables.plan_items, savedId, week);
+    const filled = new Set(fresh.map((c) => c.row.id));
+    const cleared = before.filter((d) => d.updated_at && !filled.has(d.id)).map((d) => change('plan_days', { ...d, name: '', saved_id: '' }));
+    this.write([...old, ...cleared, ...fresh]);
+    this.showToast(`Added “${this.savedById(savedId)?.name}”`, { label: 'Undo', run: () => this.write([
+      ...this.del('plan_items', fresh.filter((c) => c.table === 'plan_items').map((c) => c.row)),
+      ...old.map((c) => ({ ...c, row: { ...c.row, deleted: false } }) as Change),
+      ...before.map((d) => change('plan_days', d))
+    ]) });
+    return true;
   }
 
   // ---------------------------------------------------------------- workouts
