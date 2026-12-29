@@ -13,7 +13,7 @@ export function exportFiles(t: Tables, ws: WeekStart): { name: string; text: str
   const history = live(t.sets).filter((s) => workouts.get(s.workout_id) && !workouts.get(s.workout_id)!.deleted)
     .sort((a, b) => a.completed_at.localeCompare(b.completed_at)).map((s) => {
       const w = workouts.get(s.workout_id)!, d = days.get(w.day_id);
-      return [w.date, d ? `Day ${d.day}` : '', d?.name ?? '', s.exercise_name, s.category, s.set_no, effortLabel(s.effort),
+      return [w.date, d ? `Day ${d.day}` : '', d?.name ?? '', s.exercise_name, s.category, s.set_no, effortLabel(s.effort), s.weight, s.reps,
         time(s.completed_at), time(w.start), time(w.finish), w.duration === null ? '' : Math.round(w.duration / 6) / 10];
     });
   const plan = live(t.plan_days).filter((d) => !isWeekId(d.week)).sort((a, b) => a.week.localeCompare(b.week) || a.day - b.day).flatMap((d) =>
@@ -25,7 +25,7 @@ export function exportFiles(t: Tables, ws: WeekStart): { name: string; text: str
     .sort((a, b) => a.day - b.day).flatMap((d) => liveItems(t.plan_items, (i) => i.day_id === d.id).map((i) =>
       [s.name, d.day, d.name, ex.get(i.exercise_id)?.name, ex.get(i.exercise_id)?.category, i.sets])));
   return [
-    { name: 'rack-history.csv', text: csv([['Date', 'Day', 'Day name', 'Exercise', 'Body part', 'Set', 'Effort', 'Set completed', 'Workout started', 'Workout finished', 'Workout minutes'], ...history]) },
+    { name: 'rack-history.csv', text: csv([['Date', 'Day', 'Day name', 'Exercise', 'Body part', 'Set', 'Effort', 'Weight (lb)', 'Reps', 'Set completed', 'Workout started', 'Workout finished', 'Workout minutes'], ...history]) },
     { name: 'rack-plans.csv', text: csv([['Week starting', 'Day', 'Day name', 'Exercise', 'Body part', 'Planned sets'], ...plan]) },
     { name: 'rack-saved-workouts.csv', text: csv([['Saved workout', 'Exercise', 'Body part', 'Sets'], ...saved]) },
     { name: 'rack-saved-weeks.csv', text: csv([['Saved week', 'Day', 'Day name', 'Exercise', 'Body part', 'Sets'], ...weeks]) },

@@ -29,6 +29,14 @@ export interface WorkoutRow extends Base {
 export interface SetRow extends Base {
   workout_id: string; item_id: string; exercise_id: string; exercise_name: string; category: string;
   set_no: number; completed_at: string; effort: Effort;
+  /** Optional, in pounds. Rows from before this existed don't have these. */
+  weight?: number | null; reps?: number | null;
+}
+/** "50 × 10", "50 lb", "10 reps" or nothing. */
+export function loadText(s?: Pick<SetRow, 'weight' | 'reps'>): string {
+  const w = s?.weight ?? null, r = s?.reps ?? null;
+  if (w !== null && r !== null) return `${w} × ${r}`;
+  return w !== null ? `${w} lb` : r !== null ? `${r} rep${r === 1 ? '' : 's'}` : '';
 }
 
 export interface Tables {

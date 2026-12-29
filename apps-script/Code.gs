@@ -17,7 +17,7 @@ var TABS = {
   plan_days: { name: 'Plan_Days', cols: ['id', 'week', 'day', 'name', 'saved_id'] },
   plan_items: { name: 'Plan_Items', cols: ['id', 'day_id', 'exercise_id', 'sort', 'sets'] },
   workouts: { name: 'Workouts', cols: ['id', 'day_id', 'date', 'start', 'finish', 'pauses', 'duration'] },
-  sets: { name: 'Set_Log', cols: ['id', 'workout_id', 'item_id', 'exercise_id', 'exercise_name', 'category', 'set_no', 'completed_at', 'effort'] }
+  sets: { name: 'Set_Log', cols: ['id', 'workout_id', 'item_id', 'exercise_id', 'exercise_name', 'category', 'set_no', 'completed_at', 'effort', 'weight', 'reps'] }
 };
 
 function doGet() {

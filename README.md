@@ -28,6 +28,7 @@ Tabs: `Settings`, `Exercises`, `Saved_Workouts`, `Saved_Workout_Items`, `Plan_Da
 - Rows are matched by `id`, so a retry never adds a duplicate. The newest edit of a row wins.
 - A saved week is a `Saved_Workouts` row whose id starts with `week-`; its days are in `Plan_Days` and `Plan_Items` under that id.
 - For planned weeks, `Plan_Days.week` is the Monday that identifies the week, whichever day your weeks start on.
+- The script saves any column that has a heading in row 1. A Sheet made before weight and reps existed needs `weight` and `reps` added as headings at the end of `Set_Log`.
 - `Set_Log` stores the exercise name and category at the time, so later renames don't change history.
 
 ## Development

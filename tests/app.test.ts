@@ -9,7 +9,7 @@ import { exportFiles } from '../src/lib/export';
 import { seedRows } from '../src/lib/seed';
 import { MERGED, RENAMED } from '../src/lib/decisions';
 import { STARTER_EXERCISES, STARTER_WORKOUTS } from '../src/lib/starter-data';
-import { CATEGORIES } from '../src/lib/types';
+import { CATEGORIES, loadText } from '../src/lib/types';
 import { totals } from '../src/lib/summary';
 import { addDays } from '../src/lib/dates';
 import { fakeGoogle, TOKEN } from './fake-google';
@@ -247,7 +247,7 @@ describe('workouts', () => {
     s.undoSet(s.setsFor(s.active!.id)[0]);
     expect(s.active).toBeNull();
     s.completeSet(D(), s.lines('day', D())[0], 1);
-    s.toast!.action!.run();
+    expect(s.sheets.map((x) => x.view)).toEqual(['ClockReminder']); s.start(D());
     expect(s.active!.start).toBeTruthy();
     expect(s.setsFor(s.active!.id)).toHaveLength(1);
   });
@@ -321,6 +321,51 @@ describe('sync', () => {
     expect(s.savedWeeks.map((w) => w.name)).toEqual(['Week A']);
     s.useWeek(s.savedWeeks[0].id, s.week(2));
     expect(s.lines('day', s.weekDays(s.week(2))[1].id)).toHaveLength(12);
+  });
+  it('weight and reps sync, survive on a new phone and are exported', async () => {
+    s.useSaved('sw-push-1', D()); s.start(D()); const l = s.lines('day', D())[2];
+    s.completeSet(D(), l, 1); s.completeSet(D(), l, 2);
+    const set = () => s.setsFor(s.workouts[0].id)[0];
+    s.logLoad(set(), '52,5', '10'); s.rateSet(set(), 'hard'); s.finish();
+    await settle(); await s.runSync();
+    expect(g.rows('Set_Log').map((r) => [r.weight, r.reps])).toEqual([['52.5', '10'], ['', '']]);
+    await closeDb(); globalThis.indexedDB = new IDBFactory();
+    s = await reopen(); await s.connect();
+    expect(set()).toMatchObject({ weight: 52.5, reps: 10, effort: 'hard' });
+    expect(exportFiles(s.tables, 'monday')[0].text).toContain('Hard,52.5,10,');
+  });
+  it('a Sheet made before weight and reps works, and only needs the two headings', async () => {
+    s.useSaved('sw-push-1', D()); await settle(); await s.runSync();
+    s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1); await settle(); await s.runSync();
+    const sheet = g.sheets.get('Set_Log')!, cut = sheet.cells[0].indexOf('weight');
+    sheet.cells.forEach((r) => r.splice(cut, 2));
+    const set = () => s.setsFor(s.active!.id)[0];
+    s.logLoad(set(), '40', '8'); await settle(); await s.runSync();
+    expect(set()).toMatchObject({ weight: 40, reps: 8 }); // still on the phone
+    sheet.cells[0].push('weight', 'reps');
+    s.logLoad(set(), '45', '8'); await settle(); await s.runSync();
+    expect(g.rows('Set_Log')[0]).toMatchObject({ weight: '45', reps: '8', deleted: 'FALSE' });
+    expect(set()).toMatchObject({ weight: 45, reps: 8 });
+  });
+  it('shows the last finished workout of an exercise, not the current one', () => {
+    s.useSaved('sw-push-1', D()); s.useSaved('sw-push-1', D(3));
+    const l = s.lines('day', D())[0], id = l.exercise.id;
+    s.start(D()); s.completeSet(D(), l, 1); s.logLoad(s.setsFor(s.active!.id)[0], '50', 'abc');
+    expect(s.lastSets(id)).toEqual([]);
+    s.finish();
+    s.start(D(3)); s.completeSet(D(3), s.lines('day', D(3))[0], 1); s.logLoad(s.setsFor(s.active!.id)[0], '60', '5');
+    expect(s.lastSets(id).map(loadText)).toEqual(['50 lb']);
+    s.finish(); expect(s.lastSets(id).map(loadText)).toEqual(['60 × 5']);
+    s.deleteWorkout(s.finishedFor(D(3))!); expect(s.lastSets(id).map(loadText)).toEqual(['50 lb']);
+  });
+  it('reminds you when the clock is not running, until you say not now', () => {
+    s.useSaved('sw-push-1', D()); const l = s.lines('day', D())[0], n = () => s.sheets.length;
+    s.completeSet(D(), l, 1); expect(s.sheets.map((x) => x.view)).toEqual(['ClockReminder']);
+    s.closeSheet(); s.completeSet(D(), l, 2); expect(n()).toBe(1); // only swiped away: ask again
+    s.quietClock(); s.closeSheet(); s.completeSet(D(), s.lines('day', D())[1], 1); expect(n()).toBe(0);
+    s.start(D()); s.completeSet(D(), s.lines('day', D())[1], 2); expect(n()).toBe(0);
+    s.pause(); s.completeSet(D(), s.lines('day', D())[2], 1); expect(n()).toBe(1);
+    expect(s.setsFor(s.active!.id)).toHaveLength(5);
   });
   it('undoing a set after it synced removes it from totals everywhere', async () => {
     s.useSaved('sw-push-1', D()); s.start(D()); s.completeSet(D(), s.lines('day', D())[0], 1);

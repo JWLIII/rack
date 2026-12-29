@@ -22,12 +22,13 @@
   import SaveWeek from './sheets/SaveWeek.svelte';
   import PickWeek from './sheets/PickWeek.svelte';
   import ReorderDays from './sheets/ReorderDays.svelte';
+  import ClockReminder from './sheets/ClockReminder.svelte';
   import LineMenu from './sheets/LineMenu.svelte';
 
   const roots = { today: Today, plan: PlanTab, summary: SummaryTab, settings: SettingsTab } as const;
   const pages: Record<string, any> = { DayEdit, SavedList, SavedEdit, SavedWeeks, SavedWeek, Exercises, Connection };
-  const sheets: Record<string, any> = { PickExercises, ExerciseForm, FillWeek, PickSaved, NameSaved, SaveWeek, PickWeek, ReorderDays, LineMenu };
-  const short = new Set(['LineMenu']);
+  const sheets: Record<string, any> = { PickExercises, ExerciseForm, FillWeek, PickSaved, NameSaved, SaveWeek, PickWeek, ReorderDays, LineMenu, ClockReminder };
+  const short = new Set(['LineMenu', 'ClockReminder']);
 
   let top = $derived(store.stacks[store.tab].at(-1));
   let Root = $derived(roots[store.tab]);

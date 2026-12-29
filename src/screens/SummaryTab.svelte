@@ -3,11 +3,12 @@
   import { byMonth, totals } from '../lib/summary';
   import { addDays, dayLabel, isoDate, shortDay, startOfWeek, toDate, weekLabel } from '../lib/dates';
   import { durationText } from '../lib/clock';
-  import { effortLabel, type SetRow, type WorkoutRow } from '../lib/types';
+  import { effortLabel, loadText, type SetRow, type WorkoutRow } from '../lib/types';
   import Icon from '../components/Icon.svelte';
   import SyncDot from '../components/SyncDot.svelte';
   import CategoryBars from '../components/CategoryBars.svelte';
   import Columns from '../components/Columns.svelte';
+  import SetLoad from '../components/SetLoad.svelte';
   import EffortPicker from '../components/EffortPicker.svelte';
 
   let v = $derived(store.view);
@@ -86,11 +87,11 @@
               <div class="chipset">
                 {#each g.sets as s (s.id)}
                   <button class="set" data-effort={s.effort} class:sel={open === s.id} aria-expanded={open === s.id}
-                    aria-label="Set {s.set_no}, {effortLabel(s.effort)}. Tap to change." onclick={() => (open = open === s.id ? null : s.id)}><i></i>{s.set_no} · {effortLabel(s.effort)}</button>
+                    aria-label="Set {s.set_no}, {effortLabel(s.effort)}{loadText(s) ? `, ${loadText(s)}` : ''}. Tap to change." onclick={() => (open = open === s.id ? null : s.id)}><i></i>{s.set_no} · {effortLabel(s.effort)}{#if loadText(s)}<span class="small muted">{loadText(s)}</span>{/if}</button>
                 {/each}
               </div>
               {#each g.sets.filter((s) => s.id === open) as s (s.id)}
-                <EffortPicker value={s.effort} onpick={(e) => { store.rateSet(s, e); open = null; }} onundo={() => { store.undoSet(s); open = null; }} />
+                <EffortPicker value={s.effort} onpick={(e) => { store.rateSet(s, e); open = null; }} onundo={() => { store.undoSet(s); open = null; }}><SetLoad set={s} ondone={() => (open = null)} /></EffortPicker>
               {/each}
             </div>
           {/each}

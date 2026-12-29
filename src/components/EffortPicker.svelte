@@ -1,6 +1,7 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { EFFORTS, type Effort } from '../lib/types';
-  let { value, onpick, onundo }: { value: Effort; onpick: (e: Effort) => void; onundo?: () => void } = $props();
+  let { value, onpick, onundo, children }: { value: Effort; onpick: (e: Effort) => void; onundo?: () => void; children?: Snippet } = $props();
 </script>
 
 <div class="pick" role="group" aria-label="How hard was it?">
@@ -8,6 +9,7 @@
     <button data-effort={e.id} class:on={value === e.id} aria-pressed={value === e.id} onclick={() => onpick(e.id)}>{e.label}</button>
   {/each}
 </div>
+{@render children?.()}
 {#if onundo}<button class="undo" onclick={onundo}>Undo this set</button>{/if}
 
 <style>

@@ -10,7 +10,7 @@ import {
   type SetRow, type TableName, type Tables, type WorkoutRow
 } from './types';
 
-const NUMBERS = new Set(['updated_at', 'synced_at', 'last_sets', 'sort', 'sets', 'day', 'duration', 'set_no']);
+const NUMBERS = new Set(['updated_at', 'synced_at', 'last_sets', 'sort', 'sets', 'day', 'duration', 'set_no', 'weight', 'reps']);
 const BOOLEANS = new Set(['deleted', 'custom', 'archived']);
 
 /** The Sheet stores everything as text; turn it back into proper values. */
@@ -129,8 +129,9 @@ export class Store {
         for (const t of TABLES) {
           const mine = new Map((this.tables[t] as any[]).map((r) => [r.id, r]));
           for (const raw of res.rows?.[t] ?? []) {
-            const row = decodeRow(raw);
-            const m = mine.get(row.id);
+            const got = decodeRow(raw);
+            const m = mine.get(got.id);
+            const row = { ...m, ...got }; // a column the Sheet doesn't have must not wipe what's on the phone
             if (!waiting.has(`${t}:${row.id}`) && (!m || row.updated_at >= m.updated_at)) accept.push({ table: t, row } as Change);
           }
         }
@@ -343,6 +344,23 @@ export class Store {
     for (const l of m.values()) l.sort((a, b) => a.completed_at.localeCompare(b.completed_at));
     return m;
   });
+  /** For each exercise, the sets of the last workout that included it, one list per time it appeared. */
+  private lastTime = $derived.by(() => {
+    const m = new Map<string, SetRow[][]>();
+    for (const w of this.workouts) {
+      if (!w.finish) continue;
+      const mine = new Map<string, Map<string, SetRow[]>>();
+      for (const s of this.setsFor(w.id)) {
+        const items = mine.get(s.exercise_id) ?? new Map<string, SetRow[]>();
+        items.set(s.item_id, [...(items.get(s.item_id) ?? []), s]);
+        mine.set(s.exercise_id, items);
+      }
+      for (const [id, items] of mine) m.set(id, [...items.values()]);
+    }
+    return m;
+  });
+  /** `nth`: 0 unless the exercise is in the day more than once. */
+  lastSets(exerciseId: string, nth = 0): SetRow[] { const l = this.lastTime.get(exerciseId); return l?.[nth] ?? l?.[0] ?? []; }
   setsFor(workoutId: string): SetRow[] { return this.setsByWorkout.get(workoutId) ?? []; }
 
   /** This week's first planned day without a finished workout. */
@@ -400,11 +418,22 @@ export class Store {
     // The id is built from the workout, line and set number, so one set can only ever be one row.
     out.push(change('sets', {
       id: `${w.id}:${line.id}:${setNo}`, workout_id: w.id, item_id: line.id, exercise_id: line.exercise.id,
-      exercise_name: line.exercise.name, category: line.exercise.category, set_no: setNo, completed_at: now.toISOString(), effort: ''
+      exercise_name: line.exercise.name, category: line.exercise.category, set_no: setNo, completed_at: now.toISOString(), effort: '',
+      weight: null, reps: null
     }));
     this.write(out);
-    if (!w.start) this.showToast('Set saved. The clock isn’t running.', { label: 'Start clock', run: () => this.start(day) });
+    if ((!w.start || clock.isPaused(w)) && this.quiet !== this.quietKey(w) && !this.sheets.some((x) => x.view === 'ClockReminder')) this.openSheet('ClockReminder', { day });
     return true;
+  }
+  /** "Not now" stops the clock reminder until the workout is next started or paused. */
+  private quiet = localStorage.getItem('rack.quietClock') ?? '';
+  private quietKey = (w: WorkoutRow) => `${w.id}|${w.start ? w.pauses.length : 'new'}`;
+  quietClock() { if (this.active) { this.quiet = this.quietKey(this.active); localStorage.setItem('rack.quietClock', this.quiet); } }
+  /** Weight and reps as typed; anything that isn't a number counts as blank. */
+  logLoad(s: SetRow, weight: string, reps: string) {
+    const num = (t: string) => { const n = Number(t.trim().replace(',', '.')); return t.trim() && Number.isFinite(n) && n >= 0 ? n : null; };
+    const now = this.tables.sets.find((x) => x.id === s.id && !x.deleted), r = num(reps);
+    if (now) this.write([change('sets', { ...now, weight: num(weight), reps: r === null ? null : Math.round(r) })]);
   }
   rateSet(s: SetRow, effort: Effort) { this.write([change('sets', { ...s, effort })]); }
   undoSet(s: SetRow) {

@@ -2,9 +2,10 @@
   import { store, type Line } from '../lib/store.svelte';
   import { clockText, elapsedMs, isPaused, maybeForgotten } from '../lib/clock';
   import { shortDay } from '../lib/dates';
-  import { effortLabel, type Effort } from '../lib/types';
+  import { effortLabel, loadText, type Effort } from '../lib/types';
   import Icon from '../components/Icon.svelte';
   import SyncDot from '../components/SyncDot.svelte';
+  import SetLoad from '../components/SetLoad.svelte';
   import EffortPicker from '../components/EffortPicker.svelte';
 
   let picked = $state<string | null>(null);
@@ -30,7 +31,8 @@
   let paused = $derived(!!active && isPaused(active));
 
   // ----- checking off sets
-  let open = $state<{ line: string; no: number; edit: boolean } | null>(null);
+  // `edit`: effort, weight and undo for a set that was already done. `load`: just weight and reps, after picking the effort.
+  let open = $state<{ line: string; no: number; edit: boolean; load?: boolean } | null>(null);
   let touched = $state<string | null>(null);
   const count = (l: Line) => { let n = 0; for (let i = 1; i <= l.sets; i++) if (done.has(`${l.id}:${i}`)) n++; return n; };
   const complete = (l: Line) => count(l) >= l.sets;
@@ -49,12 +51,17 @@
   function rate(l: Line, no: number, e: Effort) {
     const s = done.get(`${l.id}:${no}`);
     if (s) store.rateSet(s, e);
-    open = null;
-    if (complete(l) && current) {
-      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      requestAnimationFrame(() => document.getElementById(`line-${current}`)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }));
-    }
+    open = { line: l.id, no, edit: false, load: true };
+    if (complete(l)) show('nearest'); // keep the weight and reps boxes in view
   }
+  function closeLoad(l: Line) { open = null; if (complete(l)) show('center'); }
+  function show(block: 'nearest' | 'center') {
+    if (!current) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => document.getElementById(`line-${current}`)?.scrollIntoView({ block, behavior: calm ? 'auto' : 'smooth' }));
+  }
+  /** Last time's sets for a line, matched by position when an exercise is in the day twice. */
+  const last = (l: Line) => store.lastSets(l.exercise.id, lines.filter((x) => x.exercise.id === l.exercise.id).findIndex((x) => x.id === l.id));
   function add() { const d = id!; store.openSheet('PickExercises', { onadd: (ids: string[]) => store.addToList('day', d, ids) }); }
   function finish() {
     if (!done.size) { if (confirm('No sets are checked off. Discard this workout?')) store.discard(); return; }
@@ -142,28 +149,37 @@
     {#if !active}<div class="pad start"><button class="btn primary big" onclick={() => store.start(id!)}>Start</button></div>{/if}
     {#each lines as l (l.id)}
       {@const full = complete(l)}
+      {@const prev = last(l)}
       <section class="ex" class:now={active && l.id === current} class:full id="line-{l.id}" aria-label={l.exercise.name}>
         <div class="head">
           <div class="main">
             <h2>{l.exercise.name}{#if full}<span class="tick"><Icon name="check" size={20} stroke={3} /></span>{/if}</h2>
-            <div class="small muted">{l.exercise.category}{l.exercise.note ? ` · ${l.exercise.note}` : ''}</div>
+            <div class="small muted">{l.exercise.category}{prev.length ? ` · Last time ${prev.length} set${prev.length === 1 ? '' : 's'}` : ''}{l.exercise.note ? ` · ${l.exercise.note}` : ''}</div>
           </div>
           <button class="icon-btn more" aria-label="Options for {l.exercise.name}" onclick={() => store.openSheet('LineMenu', { kind: 'day', owner: id, id: l.id, workout: true })}><Icon name="more" stroke={3} /></button>
         </div>
         <div class="sets">
           {#each Array.from({ length: l.sets }, (_, i) => i + 1) as no (no)}
             {@const s = done.get(`${l.id}:${no}`)}
+            {@const before = loadText(prev.find((x) => x.set_no === no))}
+            {@const load = loadText(s)}
             <button class="set" class:done={!!s} class:sel={open?.line === l.id && open.no === no} data-effort={s ? s.effort : undefined}
-              aria-label="Set {no}{s ? `, done, ${effortLabel(s.effort)}` : ', not done'}" onclick={() => tapSet(l, no)}>
+              aria-label="Set {no}{s ? `, done, ${effortLabel(s.effort)}${load ? `, ${load}` : ''}` : `, not done${before ? `, last time ${before}` : ''}`}" onclick={() => tapSet(l, no)}>
               <span class="circle">{#if s}<Icon name="check" size={28} stroke={3} />{:else}{no}{/if}</span>
-              <span class="lab">{s ? effortLabel(s.effort) : ''}</span>
+              <span class="lab" class:before={!s}>{s ? effortLabel(s.effort) : before}</span>
+              {#if load}<span class="lab own">{load}</span>{/if}
             </button>
           {/each}
         </div>
         {#if open?.line === l.id && done.has(`${l.id}:${open.no}`)}
           {@const no = open.no}
-          <EffortPicker value={done.get(`${l.id}:${no}`)!.effort} onpick={(e) => rate(l, no, e)}
-            onundo={open.edit ? () => { store.undoSet(done.get(`${l.id}:${no}`)!); open = null; } : undefined} />
+          {@const s = done.get(`${l.id}:${no}`)!}
+          {#key s.id}
+            {#if open.load}<SetLoad set={s} ondone={() => closeLoad(l)} />
+            {:else if open.edit}
+              <EffortPicker value={s.effort} onpick={(e) => rate(l, no, e)} onundo={() => { store.undoSet(s); open = null; }}><SetLoad set={s} ondone={() => (open = null)} /></EffortPicker>
+            {:else}<EffortPicker value={s.effort} onpick={(e) => rate(l, no, e)} />{/if}
+          {/key}
         {/if}
       </section>
     {/each}
@@ -190,6 +206,7 @@
   .start { margin-bottom: 18px; }
   .big { min-height: 60px; font-size: 20px; }
   .ex { margin: 0 16px 12px; padding: 12px 16px 14px; background: var(--card); border-radius: var(--radius); border: 2px solid transparent; }
+  .ex { scroll-margin: calc(var(--safe-top) + 90px) 0 calc(var(--safe-bottom) + var(--tabbar-h) + 16px); }
   .ex.now { border-color: var(--accent); }
   .head { display: flex; align-items: flex-start; gap: 8px; }
   .main { flex: 1; min-width: 0; }
@@ -204,6 +221,8 @@
   .set.sel .circle { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
   .set:active .circle { transform: scale(.94); }
   .lab { font-size: 12px; min-height: 16px; color: var(--text-2); white-space: nowrap; }
+  .lab.before { font-size: 11px; }
+  .lab.own { margin-top: -3px; font-size: 11px; font-weight: 600; color: var(--text); }
   .forgot { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
   .forgot p { margin: 0; }
   .forgot .field { background: var(--card-2); }
