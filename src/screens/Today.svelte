@@ -175,7 +175,7 @@
           {@const no = open.no}
           {@const s = done.get(`${l.id}:${no}`)!}
           {#key s.id}
-            {#if open.load}<SetLoad set={s} ondone={() => closeLoad(l)} />
+            {#if open.load}<SetLoad set={s} skip ondone={() => closeLoad(l)} />
             {:else if open.edit}
               <EffortPicker value={s.effort} onpick={(e) => rate(l, no, e)} onundo={() => { store.undoSet(s); open = null; }}><SetLoad set={s} ondone={() => (open = null)} /></EffortPicker>
             {:else}<EffortPicker value={s.effort} onpick={(e) => rate(l, no, e)} />{/if}
