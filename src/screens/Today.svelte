@@ -52,13 +52,16 @@
     const s = done.get(`${l.id}:${no}`);
     if (s) store.rateSet(s, e);
     open = { line: l.id, no, edit: false, load: true };
-    if (complete(l)) show('nearest'); // keep the weight and reps boxes in view
   }
-  function closeLoad(l: Line) { open = null; if (complete(l)) show('center'); }
-  function show(block: 'nearest' | 'center') {
+  // The page only glides to the next exercise once the row is closed. Moving earlier would pull the
+  // button out from under the finger, and iPhones ignore taps while a page is scrolling.
+  function closeLoad(l: Line) { open = null; if (complete(l)) next(); }
+  /** Brings the effort buttons or weight row fully into view, at once, when they open near the screen's edge. */
+  function reveal(node: HTMLElement) { node.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
+  function next() {
     if (!current) return;
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    requestAnimationFrame(() => document.getElementById(`line-${current}`)?.scrollIntoView({ block, behavior: calm ? 'auto' : 'smooth' }));
+    requestAnimationFrame(() => document.getElementById(`line-${current}`)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }));
   }
   /** Last time's sets for a line, matched by position when an exercise is in the day twice. */
   const last = (l: Line) => store.lastSets(l.exercise.id, lines.filter((x) => x.exercise.id === l.exercise.id).findIndex((x) => x.id === l.id));
@@ -174,12 +177,12 @@
         {#if open?.line === l.id && done.has(`${l.id}:${open.no}`)}
           {@const no = open.no}
           {@const s = done.get(`${l.id}:${no}`)!}
-          {#key s.id}
+          {#key `${s.id}${open.load}`}<div class="panel" use:reveal>
             {#if open.load}<SetLoad set={s} skip ondone={() => closeLoad(l)} />
             {:else if open.edit}
               <EffortPicker value={s.effort} onpick={(e) => rate(l, no, e)} onundo={() => { store.undoSet(s); open = null; }}><SetLoad set={s} ondone={() => (open = null)} /></EffortPicker>
             {:else}<EffortPicker value={s.effort} onpick={(e) => rate(l, no, e)} />{/if}
-          {/key}
+          </div>{/key}
         {/if}
       </section>
     {/each}
@@ -206,7 +209,7 @@
   .start { margin-bottom: 18px; }
   .big { min-height: 60px; font-size: 20px; }
   .ex { margin: 0 16px 12px; padding: 12px 16px 14px; background: var(--card); border-radius: var(--radius); border: 2px solid transparent; }
-  .ex { scroll-margin: calc(var(--safe-top) + 90px) 0 calc(var(--safe-bottom) + var(--tabbar-h) + 16px); }
+  .panel { scroll-margin: calc(var(--safe-top) + 90px) 0 calc(var(--safe-bottom) + var(--tabbar-h) + 24px); }
   .ex.now { border-color: var(--accent); }
   .head { display: flex; align-items: flex-start; gap: 8px; }
   .main { flex: 1; min-width: 0; }
